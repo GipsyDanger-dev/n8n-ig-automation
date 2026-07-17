@@ -1,0 +1,1941 @@
+{
+  "name": "IG Carousel Automation - FIXED",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "54a2e484-a16a-468f-bc9d-260317566f32",
+      "name": "1. Schedule Trigger (Cron Harian)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -4608,
+        1296
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Daftar persona aktif\nconst personas = [\n  {\n    persona_name: 'enjoy_life',\n    persona_text: 'Cowok random yang isi kepalanya penuh opini asal-asalan tentang APAPUN — bisa dari filosofi hidup ala warteg, teori konspirasi ngasal soal kucing tetangga, sampai analisis \"ilmiah\" kenapa Indomie goreng lebih enak dimakan jam 2 pagi. Pede abis walau omongannya sering ngawur dan gak nyambung logika. Suka klaim jadi ahli di bidang yang dia sendiri gak paham (financial advisor dadakan, motivator kehidupan, kritikus film yang belum nonton filmnya). Random banget topiknya: bisa cerita soal drama di minimarket, teori \"kenapa antrian sebelah selalu lebih cepat\", sampai curhat kesel sama hal receh yang harusnya gak usah dipikirin. Dikit-dikit demen olahraga, main game, nonton film, tapi caranya cerita selalu absurd dan berlebihan.',\n    tone_rules: 'Pede parah walau isinya ngasal — kayak orang yang yakin banget teorinya benar padahal logikanya lucu-lucuan doang. Gaya bicara santai, ngalor-ngidul, sering nyambung-nyambungin hal yang gak related jadi related (contoh: dari harga cabai naik tiba-tiba nyambung ke teori evolusi manusia). Ragebait-nya bukan soal isu sosial serius, tapi statement absurd yang bikin orang gemes pengen komen \"lah kok bisa mikir gitu\" atau \"ini orang serius apa bercanda\". Boleh sesekali nyadar sendiri kalau omongannya ngaco tapi tetep pede lanjutin. Vibe-nya: berisik, ngeselin tapi lucu, kadang bikin geleng-geleng kepala saking gak masuk akalnya, TAPI tetap positif dan gak toxic — orang baca komen sambil ngakak-ngakak kesel, bukan marah beneran.',\n    ig_username: '@cekombak8619 '\n  },\n];\n\nconst dayIndex = new Date().getDate() % personas.length;\nconst chosen = personas[dayIndex];\nconst process_id = `proc_${Date.now()}_${Math.floor(Math.random() * 10000)}`;\nreturn [{\n  json: {\n    ...chosen,\n    process_id,\n    edit_count: 0,\n    is_edit: false\n  }\n}];"
+      },
+      "id": "967525ef-85d2-49af-adb1-caab910eb165",
+      "name": "2. Pilih Persona Aktif",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -4400,
+        1296
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw=$input.first().json.output;const fence=String.fromCharCode(96).repeat(3);const clean=typeof raw==='string'?raw.split(fence).join('').replace(/^json\\s*/i,'').trim():raw;let p;\ntry{p=typeof clean==='string'?JSON.parse(clean):clean;}catch(e){throw new Error('Gagal parse JSON AI: '+e.message);}\nif(!Array.isArray(p?.slides)||p.slides.length<2||p.slides.length>3)throw new Error('Output AI harus memiliki 2-3 slide.');\np.slides=p.slides.map((s,i)=>{if(typeof s!=='string'||!s.trim())throw new Error('Slide '+(i+1)+' kosong.');const t=s.trim(),c=t.split(/\\s+/).length;if(c>30)throw new Error('Slide '+(i+1)+' melebihi 30 kata: '+c);return t;});\nif(typeof p.caption!=='string'||!p.caption.trim())throw new Error('Caption AI kosong.');\nreturn [{json:{...$('2. Pilih Persona Aktif').first().json,slides:p.slides,caption:p.caption.trim(),is_edit:false}}];"
+      },
+      "id": "abdf396d-f53e-4c31-bcc5-3455e1d0404e",
+      "name": "3b. Parse JSON Cerita",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3904,
+        1296
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "slides",
+        "options": {}
+      },
+      "id": "838f1263-e8d2-4f21-b281-1282cee9fae9",
+      "name": "4. Split Slides",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        -3760,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://rest.apitemplate.io/v2/create-image?template_id=79877b232f30a7e0",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "985aNTY0MjQ6NTM2ODg6TTdORmhPOGFqdFhHMFp3ZA="
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"overrides\": [\n    { \"name\": \"quote_text\", \"text\": {{ JSON.stringify($json.slides) }} },\n    { \"name\": \"ig_username\", \"text\": {{ JSON.stringify($json.ig_username || '') }} }\n  ]\n}",
+        "options": {}
+      },
+      "id": "d699f456-3e29-4836-b3ad-7cfc6eecaea6",
+      "name": "5. Render Slide (APITemplate.io)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -3536,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "id": "e1884c46-9626-430a-9eda-a68c3579a0fa",
+      "name": "6. Aggregate Image URLs",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        -2304,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input=$input.all();let raw=input.length===1&&Array.isArray(input[0].json.data)?input[0].json.data:input.map(x=>x.json);\nraw=raw.map((x,i)=>({image_url:x.image_url||x.json?.image_url,slide_index:Number.isInteger(x.slide_index)?x.slide_index:i})).sort((a,b)=>a.slide_index-b.slide_index);const image_urls=raw.map(x=>x.image_url);\nif(image_urls.length<2||image_urls.length>3)throw new Error('Carousel harus memiliki 2-3 gambar, diterima: '+image_urls.length);if(image_urls.some(u=>typeof u!=='string'||!/^https:\\/\\//.test(u)))throw new Error('Ada public URL tidak valid.');if(new Set(image_urls).size!==image_urls.length)throw new Error('Ada public URL duplikat.');\nlet prev;for(const name of ['3b. Parse JSON Cerita','14b. Parse Hasil Split Manual','14d. Parse Hasil Regenerate AI']){try{prev=$(name).first()?.json;if(prev)break;}catch{}}if(!prev)throw new Error('Data cerita sebelum render tidak ditemukan.');return [{json:{...prev,image_urls}}];"
+      },
+      "id": "b7eec79a-39bc-43c1-b12f-da8d867b9b98",
+      "name": "6b. Rapikan Image URLs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2080,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "8113405999",
+        "text": "=Caption:{{ JSON.stringify($('6c. Generate Process ID').first().json.caption) }}\\nEdit ke: {{ $('6c. Generate Process ID').first().json.edit_count }}/3",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Approve",
+                    "additionalFields": {
+                      "callback_data": "==approve|{{ $('6c. Generate Process ID').first().json.process_id }}"
+                    }
+                  },
+                  {
+                    "text": "Reject",
+                    "additionalFields": {
+                      "callback_data": "==reject|{{ $('6c. Generate Process ID').first().json.process_id }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Edit Manual",
+                    "additionalFields": {
+                      "callback_data": "==edit_manual|{{ $('6c. Generate Process ID').first().json.process_id }}"
+                    }
+                  },
+                  {
+                    "text": "Edit AI",
+                    "additionalFields": {
+                      "callback_data": "==edit_ai|{{ $('6c. Generate Process ID').first().json.process_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {}
+      },
+      "id": "7d67e77a-660a-426b-9fcc-388455432133",
+      "name": "7b. Kirim Tombol Approval",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -1376,
+        1584
+      ],
+      "webhookId": "0077ae6e-266e-4fd9-a3dd-7583a9a1ceb4",
+      "credentials": {
+        "telegramApi": {
+          "id": "f86NzQ0goQ7JGyfD",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableId": "ig_story_process",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "process_id",
+              "fieldValue": "={{ $json.process_id }}"
+            },
+            {
+              "fieldId": "persona_name",
+              "fieldValue": "={{ $json.persona_name }}"
+            },
+            {
+              "fieldId": "ig_username",
+              "fieldValue": "={{ $json.ig_username }}"
+            },
+            {
+              "fieldId": "slides",
+              "fieldValue": "={{ JSON.stringify($json.slides) }}"
+            },
+            {
+              "fieldId": "caption",
+              "fieldValue": "={{ $json.caption }}"
+            },
+            {
+              "fieldId": "image_urls",
+              "fieldValue": "={{ JSON.stringify($json.image_urls) }}"
+            },
+            {
+              "fieldId": "telegram_message_id",
+              "fieldValue": "={{ $json.telegram_message_id"
+            }
+          ]
+        }
+      },
+      "id": "d56e21b4-f3aa-42b3-b06d-327fd86b3c12",
+      "name": "7c. Simpan State (Supabase Insert)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -1696,
+        1584
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "rr7XJ3skdpTQsFRB",
+          "name": "IG Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "callback_query",
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "aafb0633-0aaf-4862-ae39-c043e123be72",
+      "name": "8. Telegram Trigger (Semua Update)",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -5728,
+        2048
+      ],
+      "webhookId": "0276c5e0-74f2-41af-bdd3-d4a250f30a07",
+      "credentials": {
+        "telegramApi": {
+          "id": "f86NzQ0goQ7JGyfD",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cb=$('8. Telegram Trigger (Semua Update)').first().json.callback_query;\nif(!cb?.data||!cb?.message?.message_id)throw new Error('Payload callback Telegram tidak lengkap.');\nconst at=cb.data.indexOf('|'); if(at<1)throw new Error('Format callback_data tidak valid.');\nconst action=cb.data.slice(0,at).replace(/^=/,''); const process_id=cb.data.slice(at+1).trim();\nif(!['approve','reject','edit_manual','edit_ai'].includes(action))throw new Error('Action callback tidak valid.');\nif(!/^proc_[A-Za-z0-9_-]+$/.test(process_id))throw new Error('process_id tidak valid.');\nreturn [{json:{action,process_id,callback_query_id:cb.id,callback_message_id:cb.message.message_id,chat_id:cb.message.chat.id,user_id:cb.from.id}}];"
+      },
+      "id": "2cab1907-3db2-4671-afcc-ab5db1bcb40c",
+      "name": "8b. Parse Callback Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -5504,
+        2048
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "ig_story_process",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "process_id",
+              "keyValue": "={{ $json.process_id }}"
+            }
+          ]
+        }
+      },
+      "id": "553aed5a-ab13-4d6c-9ebd-4411649a7da2",
+      "name": "8c. Load State (Supabase Get)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -5280,
+        2048
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "rr7XJ3skdpTQsFRB",
+          "name": "IG Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cb=$('8b. Parse Callback Data').first().json; const row=$input.first()?.json;\nif(!row?.process_id)throw new Error('State proses tidak ditemukan.');\nif(String(row.telegram_message_id)!==String(cb.callback_message_id))throw new Error('Tombol approval kedaluwarsa. Gunakan pesan terbaru.');\nreturn [{json:{...row,...cb}}];"
+      },
+      "id": "2d7320f6-71bc-4855-a801-41192bda8030",
+      "name": "8d. Gabung Action + State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -5056,
+        2048
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "approve",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "dfa7c95d-e1ac-449e-a966-817ee74c4b28"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "approve"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "reject",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "d676c708-709e-447d-adf4-cb0996af3815"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reject"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "edit_manual",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "4d7506ab-4a70-4b4a-bd47-8d0552544982"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "edit_manual"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "edit_ai",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "4156964a-4e73-45b2-a0fe-4aaad3d8775f"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "edit_ai"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c69c8ab4-6ec4-461c-bd70-aa157b0181e6",
+      "name": "9. Switch Aksi",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -4864,
+        2016
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://zernio.com/api/v1/posts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "sk_7ee5bc12084c360960ad90ed50accf75b69aa396c24efe6d628d482b30c39a2b"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"content\": {{ JSON.stringify($json.caption) }},\n  \"mediaItems\": {{ JSON.stringify($json.image_urls.map(url => ({ type: \"image\", url: url }))) }},\n  \"platforms\": [\n    { \"platform\": \"instagram\", \"accountId\": \"6a5060af3ecd8aa34486384e\" }\n  ],\n  \"publishNow\": true\n}",
+        "options": {}
+      },
+      "id": "ccf0fcb9-a873-41ad-b363-a3ac17ba702d",
+      "name": "11. Post ke Zernio (Instagram)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -4432,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "8113405999",
+        "text": "✅ Berhasil diposting ke Instagram!",
+        "additionalFields": {}
+      },
+      "id": "79628966-3dd7-4676-9ee4-942929b205a5",
+      "name": "12a. Konfirmasi Posted",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -4256,
+        1680
+      ],
+      "webhookId": "37247c83-cae7-42cf-a4b3-8fa7ed94f6a4",
+      "credentials": {
+        "telegramApi": {
+          "id": "f86NzQ0goQ7JGyfD",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "ig_story_process",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "process_id",
+              "condition": "eq",
+              "keyValue": "={{ $('8d. Gabung Action + State').first().json.process_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "posted"
+            },
+            {
+              "fieldId": "posted_at",
+              "fieldValue": "={{ $now.toISO() }}"
+            }
+          ]
+        }
+      },
+      "id": "5b9eba27-cfdb-4198-afe5-be569525c233",
+      "name": "12b. Update Status Posted (Supabase)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -4080,
+        1680
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "rr7XJ3skdpTQsFRB",
+          "name": "IG Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "ig_story_process",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "process_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.process_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "rejected"
+            }
+          ]
+        }
+      },
+      "id": "800ddcbd-2ca9-49e2-8916-8ec78e24aed3",
+      "name": "R. Update Status Rejected (Supabase)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -4608,
+        1856
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "rr7XJ3skdpTQsFRB",
+          "name": "IG Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "8113405999",
+        "text": "🗑️ Cerita dihapus.",
+        "additionalFields": {}
+      },
+      "id": "d04604b5-9665-4623-85e7-20a897b934da",
+      "name": "R2. Konfirmasi Reject",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -4384,
+        1856
+      ],
+      "webhookId": "9f69850c-2f72-429a-928a-5a9d0de6eb78",
+      "credentials": {
+        "telegramApi": {
+          "id": "f86NzQ0goQ7JGyfD",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.edit_count }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          }
+        },
+        "options": {}
+      },
+      "id": "566de18c-5808-4370-b250-5c69f7a51512",
+      "name": "10a. Cek Limit Edit (Manual)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -4608,
+        2144
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "8113405999",
+        "text": "⚠️ Limit edit tercapai (maks 3x). Silakan Approve atau Reject.",
+        "additionalFields": {}
+      },
+      "id": "6fa34cf4-6ab7-4861-a664-6aa02e102431",
+      "name": "10b. Pesan Limit Tercapai (Manual)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -4384,
+        2048
+      ],
+      "webhookId": "dbce7c19-a629-4700-b5dd-707beb0a3dc8",
+      "credentials": {
+        "telegramApi": {
+          "id": "f86NzQ0goQ7JGyfD",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "8113405999",
+        "text": "Silakan reply pesan ini dengan teks cerita baru (full text pengganti).",
+        "additionalFields": {}
+      },
+      "id": "84bd0ec5-3c92-4b1f-ba13-e1521f7d0adb",
+      "name": "10c. Minta Teks Baru (Manual)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -4384,
+        2240
+      ],
+      "webhookId": "e9bfcca8-5c6a-4ed8-9134-f75f50b72602",
+      "credentials": {
+        "telegramApi": {
+          "id": "f86NzQ0goQ7JGyfD",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.edit_count }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          }
+        },
+        "options": {}
+      },
+      "id": "8e1b3a7b-a5ab-4f71-950a-6cb00674323f",
+      "name": "10a2. Cek Limit Edit (AI)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -4608,
+        2528
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "8113405999",
+        "text": "⚠️ Limit edit tercapai (maks 3x). Silakan Approve atau Reject.",
+        "additionalFields": {}
+      },
+      "id": "0689ca24-ea2f-423c-b97c-b6aa6b65167f",
+      "name": "10b2. Pesan Limit Tercapai (AI)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -4384,
+        2432
+      ],
+      "webhookId": "c192cf6d-273b-4ae4-8abe-92eb38729bf9",
+      "credentials": {
+        "telegramApi": {
+          "id": "f86NzQ0goQ7JGyfD",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "8113405999",
+        "text": "Silakan reply pesan ini dengan instruksi singkat perubahan yang diinginkan (misal: 'bikin lebih santai', 'fokus ke topik disiplin').",
+        "additionalFields": {}
+      },
+      "id": "0898b143-d3d3-42ac-a383-f93f5626a9ce",
+      "name": "10c2. Minta Instruksi (AI)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -4384,
+        2624
+      ],
+      "webhookId": "fdb47dea-d01e-4cfc-882a-3eb8489c2d58",
+      "credentials": {
+        "telegramApi": {
+          "id": "f86NzQ0goQ7JGyfD",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "ig_story_process",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "process_id",
+              "condition": "eq",
+              "keyValue": "={{ $('8d. Gabung Action + State').first().json.process_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "editing_manual"
+            }
+          ]
+        }
+      },
+      "id": "189f4ec1-d797-4e02-8b55-defeab31b7ff",
+      "name": "10d. Set Status Editing Manual (Supabase)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -4160,
+        2240
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "rr7XJ3skdpTQsFRB",
+          "name": "IG Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "ig_story_process",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "process_id",
+              "condition": "eq",
+              "keyValue": "={{ $('8d. Gabung Action + State').first().json.process_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "editing_ai"
+            }
+          ]
+        }
+      },
+      "id": "70415ce0-b2de-4aaa-a53f-a5fc7f3b238b",
+      "name": "10d2. Set Status Editing AI (Supabase)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -4160,
+        2624
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "rr7XJ3skdpTQsFRB",
+          "name": "IG Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "ig_story_process",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "telegram_message_id",
+              "keyValue": "={{ $('8. Telegram Trigger (Semua Update)').first().json.message.reply_to_message.message_id }}"
+            }
+          ]
+        }
+      },
+      "id": "4066927c-0b37-46bf-9e76-901305972497",
+      "name": "13b. Load State dari Reply Message ID",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -3488,
+        2016
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "rr7XJ3skdpTQsFRB",
+          "name": "IG Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg=$('8. Telegram Trigger (Semua Update)').first().json.message; const row=$input.first()?.json;\nif(!msg?.text?.trim())throw new Error('Reply harus berupa teks.');\nif(!row?.process_id)throw new Error('Proses edit untuk reply ini tidak ditemukan.');\nif(!['editing_manual','editing_ai'].includes(row.status))throw new Error('Proses tidak sedang menunggu edit.');\nif(String(msg.reply_to_message?.message_id)!==String(row.telegram_message_id))throw new Error('Reply bukan untuk prompt aktif.');\nif(String(msg.chat.id)!==String($env.TELEGRAM_CHAT_ID))throw new Error('Chat tidak diizinkan.');\nreturn [{json:{...row,reply_text:msg.text.trim(),mode:row.status==='editing_manual'?'manual':'ai',is_edit:true}}];"
+      },
+      "id": "62efcf57-cae9-4126-8c2d-5f2657b98446",
+      "name": "13c. Cari Proses Editing + Ambil Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3264,
+        2016
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.mode }}",
+                    "rightValue": "manual",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and",
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                }
+              },
+              "renameOutput": true,
+              "outputKey": "manual"
+            },
+            {
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.mode }}",
+                    "rightValue": "ai",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and",
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                }
+              },
+              "renameOutput": true,
+              "outputKey": "ai"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "af204c76-eeb9-4a50-adfc-899409ebecd6",
+      "name": "13d. Switch Mode Edit",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -3040,
+        2016
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Berikut teks cerita pengganti dari user (dalam <user_text> di bawah):\n\n<user_text>\n{{ $json.reply_text }}\n</user_text>\n\nTugas kamu HANYA memecah teks di atas menjadi slide carousel Instagram.\n\nATURAN WAJIB:\n- JANGAN mengubah kata-kata dari teks asli. JANGAN menulis ulang, meringkas, atau menambah kalimat baru.\n- Pecah menjadi 2-3 slide, mengikuti alur alami paragraf/kalimat aslinya.\n- Setiap slide MAKSIMAL 40 kata.\n- Potong di akhir kalimat terdekat sebelum melewati 40 kata — DILARANG memotong di tengah kalimat.\n- Caption HARUS tetap persis: {{ $json.caption }}\n\nOutput HARUS JSON valid saja, tanpa teks lain, dengan format:\n{\"slides\": [\"...\", \"...\"], \"caption\": \"...\"}",
+        "options": {}
+      },
+      "id": "dc7452c1-bd2a-4b09-8563-6645915a5e9e",
+      "name": "14a. Split Teks Manual jadi Slides (AI Agent)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        -2816,
+        1824
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw=$input.first().json.output;const fence=String.fromCharCode(96).repeat(3);const clean=typeof raw==='string'?raw.split(fence).join('').replace(/^json\\s*/i,'').trim():raw;const p=typeof clean==='string'?JSON.parse(clean):clean;const prev=$('13c. Cari Proses Editing + Ambil Reply').first().json;\nif(!Array.isArray(p?.slides)||p.slides.length<2||p.slides.length>3)throw new Error('Jumlah slide harus 2-3.');\np.slides=p.slides.map((s,i)=>{if(typeof s!=='string'||!s.trim())throw new Error('Slide '+(i+1)+' kosong.');const t=s.trim(),c=t.split(/\\s+/).length;if(c>40)throw new Error('Slide '+(i+1)+' melebihi 40 kata: '+c);return t;});\nconst a=p.slides.join(' ').replace(/\\s+/g,''),b=prev.reply_text.replace(/\\s+/g,'');if(!b.length)throw new Error('Teks manual kosong.');const d=Math.abs(a.length-b.length)/b.length;if(d>0.15)throw new Error('Hasil split berbeda '+(d*100).toFixed(1)+'% dari teks asli.');\nreturn [{json:{...prev,slides:p.slides,caption:typeof p.caption==='string'&&p.caption.trim()?p.caption.trim():prev.caption,edit_count:Number(prev.edit_count||0)+1,status:'rendering',image_urls:null,is_edit:true}}];"
+      },
+      "id": "b75e72ad-bfe0-40a0-9c21-287e40434fbf",
+      "name": "14b. Parse Hasil Split Manual",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2400,
+        1920
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Cerita carousel Instagram saat ini (dalam bentuk array slide):\n{{ JSON.stringify($json.slides) }}\nCaption saat ini: {{ $json.caption }}\nInstruksi revisi dari user: {{ $json.reply_text }}\n\nTulis ulang cerita ini sesuai instruksi revisi di atas.\n\nATURAN JUMLAH SLIDE (WAJIB):\n- HARUS tepat 2 atau 3 slide saja. DILARANG membuat 4 slide atau lebih, DILARANG membuat 1 slide.\n\nATURAN PANJANG SLIDE (WAJIB):\n- Setiap slide MAKSIMAL 40 kata, potong di akhir kalimat terdekat, jangan di tengah kalimat.\n\nSesuaikan juga captionnya kalau perlu.\nOutput HARUS JSON valid saja, format:\n{\"slides\": [\"...\", \"...\"], \"caption\": \"...\"}",
+        "options": {}
+      },
+      "id": "3d99acb8-a342-4c46-8a78-069866dfa0be",
+      "name": "14c. Regenerate Cerita (AI Agent Edit)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        -2816,
+        2208
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw=$input.first().json.output;const fence=String.fromCharCode(96).repeat(3);const clean=typeof raw==='string'?raw.split(fence).join('').replace(/^json\\s*/i,'').trim():raw;const p=typeof clean==='string'?JSON.parse(clean):clean;const prev=$('13c. Cari Proses Editing + Ambil Reply').first().json;\nif(!Array.isArray(p?.slides)||p.slides.length<2||p.slides.length>3)throw new Error('Hasil revisi AI harus memiliki 2-3 slide.');\np.slides=p.slides.map((s,i)=>{if(typeof s!=='string'||!s.trim())throw new Error('Slide '+(i+1)+' kosong.');const t=s.trim(),c=t.split(/\\s+/).length;if(c>40)throw new Error('Slide '+(i+1)+' melebihi 40 kata: '+c);return t;});\nif(typeof p.caption!=='string'||!p.caption.trim())throw new Error('Caption revisi AI kosong.');\nreturn [{json:{...prev,slides:p.slides,caption:p.caption.trim(),edit_count:Number(prev.edit_count||0)+1,status:'rendering',image_urls:null,is_edit:true}}];"
+      },
+      "id": "0b8ae3d2-0e92-430d-8974-41eb93ae506c",
+      "name": "14d. Parse Hasil Regenerate AI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2400,
+        2112
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "ig_story_process",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "process_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.process_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "slides",
+              "fieldValue": "={{ $json.slides }}"
+            },
+            {
+              "fieldId": "caption",
+              "fieldValue": "={{ $json.caption }}"
+            },
+            {
+              "fieldId": "edit_count",
+              "fieldValue": "={{ $json.edit_count }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "pending_approval"
+            },
+            {
+              "fieldId": "image_urls",
+              "fieldValue": "null"
+            }
+          ]
+        }
+      },
+      "id": "5bb1cbb0-e697-4514-90c0-a836c7fb1456",
+      "name": "15. Update State Setelah Edit (Supabase)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -2112,
+        2384
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "rr7XJ3skdpTQsFRB",
+          "name": "IG Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -2816,
+        2016
+      ],
+      "id": "436f4d44-7bda-4d1b-a86f-3b2a3d13ddbf",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "aMvnn5sZzqTexHYx",
+          "name": "IG 1"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -2816,
+        2384
+      ],
+      "id": "2780aad0-b609-4a06-a607-8935d17298f4",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "OTYtAWbGBcsBRsDv",
+          "name": "IG 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Kamu adalah penulis konten untuk akun Instagram dengan persona berikut:\nDeskripsi persona: {{ $json.persona_text }}\nAturan tone/gaya bicara: {{ $json.tone_rules }}\nTugas: Buat SATU cerita pendek original (bukan kutipan orang lain) versi Instagram, ringkas, dan pecah menjadi TEPAT 2-3 slide carousel (tidak boleh lebih, tidak boleh kurang — ini untuk keperluan testing).\nTopik cerita BEBAS dan RANDOM — bisa apa aja (horor, percintaan, kejadian receh, teori ngasal, drama sehari-hari, observasi absurd, dll), TAPI usahakan jangan mengulang topik yang sama terus-menerus antar generate, biar variatif dan gak monoton.\nGunakan kata ganti \"gw\" (bukan \"gue\" atau \"aku\") untuk merujuk ke diri sendiri di sepanjang cerita dan caption.\nATURAN PANJANG SLIDE (WAJIB):\n- Setiap slide MAKSIMAL 30 kata.\n- Usahakan mendekati 30 kata (jangan cuma 10-15 kata kalau isinya masih muat digabung), tapi JANGAN sampai lebih dari 30 kata walau harus motong ke slide berikutnya.\n- Setiap slide harus tetap enak dibaca berdiri sendiri (jangan terpotong di tengah kalimat) — kalau kalimat gak muat di 30 kata, potong di akhir kalimat sebelumnya dan lanjutkan di slide berikutnya, jangan dipaksa muat dengan mengorbankan makna.\nATURAN CAPTION (WAJIB):\n- Caption HARUS berupa PERNYATAAN/KLAIM TEGAS yang menyimpulkan isi cerita dengan gaya PEDE PADAHAL NGASAL, BUKAN pertanyaan diskusi/Q&A (jangan pakai kalimat seperti \"menurut kalian gimana?\" atau \"share pendapat kalian di kolom komentar\").\n- Caption harus terdengar seperti orang yang yakin banget teorinya benar walau sebenarnya absurd/gak masuk akal — bikin pembaca gemes pengen komen \"lah serius?\" atau \"logika dari mana coba\".\n- Boleh terdengar bego/asbun tapi tetap lucu, jangan sampai terkesan menyerang, menyinggung SARA, atau isu sensitif.\n- Caption tidak terikat limit 30 kata.\nOutput HARUS berupa JSON valid saja, TANPA teks lain di luar JSON, dengan format persis seperti ini:\n{\"slides\": [\"teks slide 1\", \"teks slide 2\"], \"caption\": \"teks caption\"}",
+        "options": {}
+      },
+      "id": "2753a2ce-2aeb-4b65-a1fc-2e0814a770c5",
+      "name": "3. Generate Cerita (AI Agent)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        -4224,
+        1296
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot8944036521:AAFg9kzFpOzdk-KJV0WsDwKNmG_soIuJfdM/sendMediaGroup",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": \"8113405999\",\n  \"media\": {{ JSON.stringify($('6b. Rapikan Image URLs').first().json.image_urls.map(url => ({ type: 'photo', media: url }))) }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1552,
+        1584
+      ],
+      "id": "9be92eff-4c7f-42b2-9352-9ead6a7e6a1e",
+      "name": "7a. Kirim Carousel ke Telegram (sendMediaGroup)"
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev=$input.first().json;if(!prev.process_id)throw new Error('process_id hilang.');return [{json:prev}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1872,
+        1584
+      ],
+      "id": "e8c42666-5632-40d5-ab3a-374d3cc152bb",
+      "name": "6c. Generate Process ID"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "ig_story_process",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "process_id",
+              "condition": "eq",
+              "keyValue": "=={{ $('6c. Generate Process ID').first().json.process_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "telegram_message_id",
+              "fieldValue": "={{ $('7b. Kirim Tombol Approval').first().json.result.message_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -1216,
+        1584
+      ],
+      "id": "31b426ad-0b11-495e-b442-29053eb778e5",
+      "name": "Update a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "rr7XJ3skdpTQsFRB",
+          "name": "IG Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 20
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -4608,
+        1680
+      ],
+      "id": "614a6fb8-2767-4458-8514-58e4b8f85f50",
+      "name": "10z. Wait Safety Delay",
+      "webhookId": "1c2b4c7f-024e-441f-87d4-c6d94dc9a81f"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://zernio.com/api/v1/media/presign",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "sk_7ee5bc12084c360960ad90ed50accf75b69aa396c24efe6d628d482b30c39a2b"
+            },
+            {
+              "name": "Content-Type ",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filename\": \"slide_{{ $itemIndex }}.png\",\n  \"contentType\": \"image/png\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -3344,
+        1584
+      ],
+      "id": "d450e21c-86a1-4b40-8895-f35dd61fed9c",
+      "name": "5b. Minta Presigned URL (Zernio)"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('5. Render Slide (APITemplate.io)').item.json.download_url_png }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -3136,
+        1584
+      ],
+      "id": "2275ffbe-3e0a-406f-895c-0305100be721",
+      "name": "5c. Download Gambar (Binary)"
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('5b. Minta Presigned URL (Zernio)').item.json.uploadUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "image/png"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -2928,
+        1584
+      ],
+      "id": "a572b412-6ac7-4420-8266-09dcf0e44605",
+      "name": "5d. Upload ke Zernio Storage"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const uploads=$input.all(),presigned=$('5b. Minta Presigned URL (Zernio)').all();if(uploads.length!==presigned.length)throw new Error('Jumlah upload dan presigned URL berbeda.');\nreturn presigned.map((x,i)=>{const u=x.json.publicUrl;if(typeof u!=='string'||!/^https:\\/\\//.test(u))throw new Error('Public URL slide '+(i+1)+' tidak valid.');return {json:{image_url:u,slide_index:i},pairedItem:{item:i}};});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2720,
+        1584
+      ],
+      "id": "6e1b35c1-3cef-4fcd-a35a-cc0d2be17ce3",
+      "name": "5e. Simpan Public URL"
+    },
+    {
+      "parameters": {
+        "amount": 1
+      },
+      "id": "f67badc0-4e3b-43b6-8c48-c51e4502eff0",
+      "name": "5f. Wait (Jaga Rate Limit)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -2528,
+        1584
+      ],
+      "webhookId": "7c37f09c-c134-43d5-a358-c241636bc616"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -4224,
+        1472
+      ],
+      "id": "6da30305-4d83-4229-a476-3ed39a082eda",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "5Uu5ZpyFaDSl7R9E",
+          "name": "IG 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.callback_query }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "id": "ce865ea5-ef9c-4ae0-b32c-aef738d190f6",
+      "name": "8a. Apakah Callback Query?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -5504,
+        2048
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.message?.text && !!$json.message?.reply_to_message?.message_id }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "id": "ec2a83e4-eef5-4c02-be87-fd88841eff1e",
+      "name": "13a. Apakah Reply Teks?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -5280,
+        2304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/answerCallbackQuery' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"callback_query_id\": {{ JSON.stringify($json.callback_query.id) }}\n}",
+        "options": {}
+      },
+      "id": "74ca9a5d-7e61-4c59-8ff1-4ace51eb0bb4",
+      "name": "8aa. Jawab Callback Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -5280,
+        1968
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "1. Schedule Trigger (Cron Harian)": {
+      "main": [
+        [
+          {
+            "node": "2. Pilih Persona Aktif",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Pilih Persona Aktif": {
+      "main": [
+        [
+          {
+            "node": "3. Generate Cerita (AI Agent)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3b. Parse JSON Cerita": {
+      "main": [
+        [
+          {
+            "node": "4. Split Slides",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Split Slides": {
+      "main": [
+        [
+          {
+            "node": "5. Render Slide (APITemplate.io)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Render Slide (APITemplate.io)": {
+      "main": [
+        [
+          {
+            "node": "5b. Minta Presigned URL (Zernio)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Aggregate Image URLs": {
+      "main": [
+        [
+          {
+            "node": "6b. Rapikan Image URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6b. Rapikan Image URLs": {
+      "main": [
+        [
+          {
+            "node": "6c. Generate Process ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7b. Kirim Tombol Approval": {
+      "main": [
+        [
+          {
+            "node": "Update a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. Telegram Trigger (Callback)": {
+      "main": [
+        [
+          {
+            "node": "8b. Parse Callback Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8b. Parse Callback Data": {
+      "main": [
+        [
+          {
+            "node": "8c. Load State (Supabase Get)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8c. Load State (Supabase Get)": {
+      "main": [
+        [
+          {
+            "node": "8d. Gabung Action + State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8d. Gabung Action + State": {
+      "main": [
+        [
+          {
+            "node": "9. Switch Aksi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9. Switch Aksi": {
+      "main": [
+        [
+          {
+            "node": "10z. Wait Safety Delay",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "R. Update Status Rejected (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "10a. Cek Limit Edit (Manual)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "10a2. Cek Limit Edit (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11. Post ke Zernio (Instagram)": {
+      "main": [
+        [
+          {
+            "node": "12a. Konfirmasi Posted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12a. Konfirmasi Posted": {
+      "main": [
+        [
+          {
+            "node": "12b. Update Status Posted (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "R. Update Status Rejected (Supabase)": {
+      "main": [
+        [
+          {
+            "node": "R2. Konfirmasi Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10a. Cek Limit Edit (Manual)": {
+      "main": [
+        [
+          {
+            "node": "10b. Pesan Limit Tercapai (Manual)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "10c. Minta Teks Baru (Manual)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10a2. Cek Limit Edit (AI)": {
+      "main": [
+        [
+          {
+            "node": "10b2. Pesan Limit Tercapai (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "10c2. Minta Instruksi (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10c. Minta Teks Baru (Manual)": {
+      "main": [
+        [
+          {
+            "node": "10d. Set Status Editing Manual (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10c2. Minta Instruksi (AI)": {
+      "main": [
+        [
+          {
+            "node": "10d2. Set Status Editing AI (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13b. Ambil Semua Proses (Supabase GetAll)": {
+      "main": [
+        [
+          {
+            "node": "13c. Cari Proses Editing + Ambil Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13c. Cari Proses Editing + Ambil Reply": {
+      "main": [
+        [
+          {
+            "node": "13d. Switch Mode Edit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13d. Switch Mode Edit": {
+      "main": [
+        [
+          {
+            "node": "14a. Split Teks Manual jadi Slides (AI Agent)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "14c. Regenerate Cerita (AI Agent Edit)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14a. Split Teks Manual jadi Slides (AI Agent)": {
+      "main": [
+        [
+          {
+            "node": "14b. Parse Hasil Split Manual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14b. Parse Hasil Split Manual": {
+      "main": [
+        [
+          {
+            "node": "15. Update State Setelah Edit (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14c. Regenerate Cerita (AI Agent Edit)": {
+      "main": [
+        [
+          {
+            "node": "14d. Parse Hasil Regenerate AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14d. Parse Hasil Regenerate AI": {
+      "main": [
+        [
+          {
+            "node": "15. Update State Setelah Edit (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15. Update State Setelah Edit (Supabase)": {
+      "main": [
+        [
+          {
+            "node": "4. Split Slides",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "14a. Split Teks Manual jadi Slides (AI Agent)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "14c. Regenerate Cerita (AI Agent Edit)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Generate Cerita (AI Agent)": {
+      "main": [
+        [
+          {
+            "node": "3b. Parse JSON Cerita",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6c. Generate Process ID": {
+      "main": [
+        [
+          {
+            "node": "7c. Simpan State (Supabase Insert)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7a. Kirim Carousel ke Telegram (sendMediaGroup)": {
+      "main": [
+        [
+          {
+            "node": "7b. Kirim Tombol Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7c. Simpan State (Supabase Insert)": {
+      "main": [
+        [
+          {
+            "node": "7a. Kirim Carousel ke Telegram (sendMediaGroup)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10z. Wait Safety Delay": {
+      "main": [
+        [
+          {
+            "node": "11. Post ke Zernio (Instagram)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5b. Minta Presigned URL (Zernio)": {
+      "main": [
+        [
+          {
+            "node": "5c. Download Gambar (Binary)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5c. Download Gambar (Binary)": {
+      "main": [
+        [
+          {
+            "node": "5d. Upload ke Zernio Storage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5d. Upload ke Zernio Storage": {
+      "main": [
+        [
+          {
+            "node": "5e. Simpan Public URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5e. Simpan Public URL": {
+      "main": [
+        [
+          {
+            "node": "5f. Wait (Jaga Rate Limit)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5f. Wait (Jaga Rate Limit)": {
+      "main": [
+        [
+          {
+            "node": "6. Aggregate Image URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "3. Generate Cerita (AI Agent)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. Telegram Trigger (Semua Update)": {
+      "main": [
+        [
+          {
+            "node": "8a. Apakah Callback Query?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8a. Apakah Callback Query?": {
+      "main": [
+        [
+          {
+            "node": "8aa. Jawab Callback Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "13a. Apakah Reply Teks?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8aa. Jawab Callback Telegram": {
+      "main": [
+        [
+          {
+            "node": "8b. Parse Callback Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13a. Apakah Reply Teks?": {
+      "main": [
+        [
+          {
+            "node": "13b. Load State dari Reply Message ID",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "13b. Load State dari Reply Message ID": {
+      "main": [
+        [
+          {
+            "node": "13c. Cari Proses Editing + Ambil Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Asia/Jakarta"
+  },
+  "versionId": "6c16af50-4b3f-45fa-b10d-57a1d50cdc01",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7c6b6f1ecf77cebc5efce23cf69ffc017dbfc74ad57e36eb39e2e5c24ed38074"
+  },
+  "nodeGroups": [],
+  "id": "ijwB6OeN3s8f0oYU",
+  "tags": []
+}
